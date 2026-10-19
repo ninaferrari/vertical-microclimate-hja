@@ -2,7 +2,7 @@
 
 This repository contains the analysis code accompanying the manuscript above. It includes R code for processing, modeling, and visualizing vertical microclimate patterns from understory to canopy across old-growth and second-growth Douglas fir trees at the H.J. Andrews Experimental Forest.
 
-**This repository contains code only — no data files are included.** See [Data Availability](#data-availability) below for download links.
+**This repository contains code only** See [Data Availability](#data-availability) below for data download links.
 
 ---
 
