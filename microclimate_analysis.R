@@ -11,9 +11,8 @@
 # ORCID:        https://orcid.org/0000-0003-4205-9708
 #
 # Manuscript:   CITATION AND DOI LINK
-# Data DOI(s):  mv010_1 — DOI LINK(microclimate data)
-#               mv010_2 — DOI LINK (LiDAR data)
-#               Both archived at the HJ Andrews / EDI Data Portal.
+# Data:         H.J. Andrews Data Portal: https://andrewsforest.oregonstate.edu/data/datacatalog/MV010
+#               EDI Data Repository: https://doi.org/10.6073/pasta/2500a8ed625569a0dd33ee493bd2d071 
 #
 #
 # R version:    R version 4.5.1 (2025-06-13 ucrt)
@@ -49,7 +48,7 @@
 #        Packages -> Data Import -> Data Prep -> Models -> Figures -> Tables
 #
 #
-# Last updated: 2026-08-19
+# Last updated: 2026-12-14
 
 # Packages ------------------------------------------------
 #load packages
@@ -76,26 +75,32 @@ library(rlang)
 
 # Data Import -------------------------------------------------------------
 
-setwd("")
+#setwd
+setwd("C:\\Users\\ninaf\\OneDrive\\Desktop\\OSU\\Research\\Projects\\vertical_microclimate\\metadata")
 
 #read in data
-mv010_1 = read_csv("./mv010_1.csv") 
-mv010_2 = read_csv("./mv010_2.csv") 
+mv010_1= read_csv("./MV01001_v1/MV010/MV01001_v1.txt")
+mv010_2 = read_csv("./MV01002_v1/MV010/MV01002_v1.csv")
+mv010_3 = read_csv("./MV01003_v1/MV010/MV01003_v1.csv")
 
 #format data
 vert_tree_microclimate <- mv010_1 %>%
-  mutate(across(c(DBCODE, ENTITY, ID, TREE, STRATA, FOREST_TYPE), as.factor)) %>%
-  mutate(across(c(TREE_HEIGHT, HEIGHT, TEMP, RH), as.numeric)) %>% 
+  select(-DBCODE, -ENTITY, -TREE, -PROBE_CODE) %>% 
+  rename(TREE = TREE_NAME,
+         TEMP = AIRTEMP_INST,
+         RH = RH_INST) %>% 
+  mutate(across(c(TREE, STRATA), as.factor)) %>%
+  mutate(across(c(HEIGHT, TEMP, RH), as.numeric)) %>% 
   rename_with(tolower) %>% 
   mutate(
-    year   = year(datetime),
-    month  = month(datetime),
-    day    = day(datetime),
-    hour   = hour(datetime),
-    min    = minute(datetime),
-    sec    = second(datetime),
-    date = ymd(format(datetime, "%Y-%m-%d")),
-    time = hms::as_hms(format(datetime, "%H:%M:00")),
+    year   = year(date_time),
+    month  = month(date_time),
+    day    = day(date_time),
+    hour   = hour(date_time),
+    min    = minute(date_time),
+    sec    = second(date_time),
+    date = ymd(format(date_time, "%Y-%m-%d")),
+    time = hms::as_hms(format(date_time, "%H:%M:00")),
     season = case_when(
       month %in% c(12, 1, 2) ~ "winter",
       month %in% c(3, 4, 5)  ~ "spring",
@@ -113,19 +118,35 @@ vert_tree_microclimate <- mv010_1 %>%
     )
   ) %>% 
   rename(temp_c = temp,
-         tree_height_m = tree_height,
          height_m = height,
-         rh_percent = rh,
-         date_time = datetime,
-         elevation_m = elevation)
+         rh_percent = rh)
 
 
 lidar_data = mv010_2 %>% 
-  mutate(across(c(DBCODE, ENTITY, ID, TREE, STRATA, FOREST_TYPE), as.factor)) %>%
-  mutate(across(c(HEIGHT, TREE_HEIGHT_LIDAR, LIDAR_RETURNS_ABOVE_5X5M, TOTAL_LIDAR_RETURNS_5M, 
+  select(-DBCODE, -ENTITY, -TREE, -PROBE_CODE) %>% 
+  rename(TREE = TREE_NAME,
+         LIDAR_RETURNS_ABOVE_5X5M = RETURNS_5M, 
+         TOTAL_LIDAR_RETURNS_5M = TOTAL_5M,
+         CUMULATIVE_LIDAR_RETURNS_ABOVE_30M = CUMULATIVE_30M, 
+         TOTAL_LIDAR_RETURNS_30M = TOTAL_30M) %>% 
+  mutate(across(c(TREE, STRATA), as.factor)) %>%
+  mutate(across(c(HEIGHT,LIDAR_RETURNS_ABOVE_5X5M, TOTAL_LIDAR_RETURNS_5M, 
                   CUMULATIVE_LIDAR_RETURNS_ABOVE_30M, TOTAL_LIDAR_RETURNS_30M), as.numeric)) %>% 
   rename_with(tolower) %>% 
   rename(height_m = height)
+
+tree_site_data = mv010_3 %>% 
+  select(-DBCODE, -ENTITY, -TREE, -TREE_DESCRIPTION,
+         -LONGITUDE, -LATITUDE, -SLOPE, -ASPECT) %>%
+  rename(TREE = TREE_NAME,
+         TREE_HEIGHT_M = TREE_HEIGHT,
+         ELEVATION_M = ELEVATION) %>% 
+  mutate(FOREST_TYPE = case_when(
+    FOREST_TYPE == "OG" ~ "Old Growth",
+    FOREST_TYPE == "SG" ~ "Second Growth"
+  )) %>% 
+  rename_with(tolower)
+  
   
 #add sunrise and sunset times
 sunrise_sunset <- getSunlightTimes(
@@ -135,7 +156,7 @@ sunrise_sunset <- getSunlightTimes(
   keep = c("sunrise", "sunset"),
   tz   = "America/Los_Angeles"
 ) %>%
-  select(date, sunrise, sunset) %>%
+  dplyr::select(date, sunrise, sunset) %>%
   mutate(
     sunrise = force_tz(sunrise, tzone = "UTC"),
     sunset  = force_tz(sunset, tzone = "UTC")
@@ -143,15 +164,12 @@ sunrise_sunset <- getSunlightTimes(
 
 #combine into one dataframe
 vert_tree_microclimate <- vert_tree_microclimate %>%
-  select(-dbcode, -entity, -id) %>%
-  #join lidar data
-  left_join(
-    lidar_data %>%
-      select(-dbcode, -entity, -id),
-    by = c("tree", "height_m", "strata", "forest_type")
-  ) %>%
-  #join sunrise/sunset data
-  left_join(sunrise_sunset, by = "date") %>%
+  # join tree site data
+  left_join(tree_site_data, by = "tree") %>%
+  # join lidar data
+  left_join(lidar_data, by = c("tree", "height_m", "strata")) %>%
+  # join sunrise/sunset data
+  left_join(sunrise_sunset, by = "date") %>% 
   mutate(
     #standardize tree data type and naming conventions (no spaces anywhere)
     tree = as.factor(str_remove_all(tree, " ")),
@@ -163,8 +181,11 @@ vert_tree_microclimate <- vert_tree_microclimate %>%
     # strata as integer (for AR[1] structure)
     height_int = as.integer(strata),
   ) %>%
-  select(-es) %>%
+  dplyr::select(-es) %>%
   mutate(
+    tree = as.factor(tree),
+    forest_type = as.factor(forest_type),
+    pair_id = as.factor(pair_id),
     year = as.factor(year),
     hour = as.numeric(hour),
     min = as.numeric(min),
@@ -265,7 +286,7 @@ summer_warming_cooling_mean_daily <- vert_tree_microclimate %>%
     relative_height_perc = first(relative_height_perc),
     height_int = first(height_int)
   ) %>%
-  select(tree, pair_id, forest_type, strata, height_m, relative_height_perc, height_int,
+  dplyr::select(tree, pair_id, forest_type, strata, height_m, relative_height_perc, height_int,
          mean_daily_warming_rate, mean_daily_cooling_rate) %>% 
   mutate(
     height_m = case_when(
@@ -334,11 +355,11 @@ winter_warming_cooling_mean_daily <- vert_tree_microclimate %>%
   # Step 5: add forest_type from original data
   left_join(
     vert_tree_microclimate %>%
-      select(tree, forest_type) %>% 
+      dplyr::select(tree, forest_type) %>% 
       distinct(),
     by = "tree"
   ) %>%
-  select(tree, pair_id, forest_type, strata, height_m, relative_height_perc, height_int,
+  dplyr::select(tree, pair_id, forest_type, strata, height_m, relative_height_perc, height_int,
          mean_daily_warming_rate, mean_daily_cooling_rate) %>%
   mutate(
     height_m = case_when(
@@ -1820,7 +1841,7 @@ aic_results_clean <- aic_results %>%
     `Polynomial model AICc` = round(poly_AICc, 2),
     `Logarithmic model AICc` = round(log_AICc, 2)
   ) %>%
-  select(
+  dplyr::select(
     Season, Model,
     `Null model AICc`, `Δ null`,
     `Linear model AICc`, `Δ linear`,
@@ -2002,14 +2023,13 @@ abs_models_poly <- list(
 abs_model_poly_names <- c(
   "summer_max_temp", "summer_min_temp",
   "winter_max_temp", "winter_min_temp",
+  "summer_max_vpd", "summer_min_vpd",
+  "winter_max_vpd", "winter_min_vpd",
   "summer_warming_rate", "summer_cooling_rate",
   "winter_warming_rate", "winter_cooling_rate",
   "summer_above_90", "summer_below_10",
-  "winter_above_90", "winter_below_10",
-  "summer_max_vpd", "summer_min_vpd",
-  "winter_max_vpd", "winter_min_vpd"
+  "winter_above_90", "winter_below_10"
 )
-
 
 generate_emmeans_df <- function(model, height_seq = seq(1.5, 95, length.out = 100)) {
   emm <- emmeans(
@@ -2458,11 +2478,67 @@ get_realized_diff <- function(model, og_height, sg_height) {
 abs_diffs <- lapply(seq_along(abs_models_poly), function(i) {
   bind_rows(
     get_realized_diff(abs_models_poly[[i]], og_height = 0,  sg_height = 0)  %>% mutate(comparison = "Ground (0m)"),
-    get_realized_diff(abs_models_poly[[i]], og_height = 90, sg_height = 45) %>% mutate(comparison = "Realized top (OG 90m vs SG 45m)")
+    get_realized_diff(abs_models_poly[[i]], og_height = 90, sg_height = 45) %>% mutate(comparison = "Top (45m vs 90m)")
   ) %>%
     mutate(model = abs_model_poly_names[i])
 }) %>%
   bind_rows()
+
+# Add descriptive Model and Season columns, matching the naming convention
+# used in the inflection and extremes tables
+model_name_lookup <- c(
+  summer_max_temp = "Daytime Maximum Temperature",
+  summer_min_temp = "Nighttime Minimum Temperature",
+  winter_max_temp = "Daytime Maximum Temperature",
+  winter_min_temp = "Nighttime Minimum Temperature",
+  summer_max_vpd = "Daytime Maximum VPD",
+  summer_min_vpd = "Nighttime Minimum VPD",
+  winter_max_vpd = "Daytime Maximum VPD",
+  winter_min_vpd = "Nighttime Minimum VPD",
+  summer_warming_rate = "Daytime Warming Rate",
+  summer_cooling_rate = "Nighttime Cooling Rate",
+  winter_warming_rate = "Daytime Warming Rate",
+  winter_cooling_rate = "Nighttime Cooling Rate",
+  summer_above_90 = "Hours Hot",
+  summer_below_10 = "Hours Cold",
+  winter_above_90 = "Hours Hot",
+  winter_below_10 = "Hours Cold"
+)
+
+abs_diffs <- abs_diffs %>%
+  mutate(
+    Season = case_when(
+      str_starts(model, "summer_") ~ "Summer",
+      str_starts(model, "winter_") ~ "Winter",
+      TRUE ~ NA_character_
+    ),
+    Model = dplyr::recode(model, !!!model_name_lookup),
+    Model = factor(
+      Model,
+      levels = c(
+        "Daytime Maximum Temperature",
+        "Nighttime Minimum Temperature",
+        "Daytime Maximum VPD",
+        "Nighttime Minimum VPD",
+        "Daytime Warming Rate",
+        "Nighttime Cooling Rate",
+        "Hours Hot",
+        "Hours Cold"
+      )
+    ),
+    across(c(estimate, SE, lower.CL, upper.CL), ~ round(.x, 3))
+  ) %>%
+  dplyr::select(
+    Season, Model,
+    Comparison = comparison,
+    Contrast = contrast,
+    Estimate = estimate,
+    SE = SE,
+    df = df,
+    `Lower CI` = lower.CL,
+    `Upper CI` = upper.CL
+  ) %>%
+  arrange(Model, Season, Comparison)
 
 abs_diffs
 
@@ -3176,7 +3252,7 @@ extract_fixed_effects_poly <- function(name, model_entry) {
       term == "poly(height_m, 2, raw = TRUE)1:forest_typeSecond Growth" ~ "Absolute height (linear term) x age class",
       term == "poly(height_m, 2, raw = TRUE)2:forest_typeSecond Growth" ~ "Absolute height (quadratic term) x age class"
     )) %>%
-    select(effect, estimate, std.error, statistic, df, conf.low, conf.high, p.value) %>%
+    dplyr::select(effect, estimate, std.error, statistic, df, conf.low, conf.high, p.value) %>%
     mutate(season = season, parameter = parameter) %>%
     
     # Custom rounding: if rounding gives 0, use scientific notation
@@ -3207,7 +3283,7 @@ extract_fixed_effects_poly <- function(name, model_entry) {
       "CI Low" = "conf.low",
       "p-value" = "p.value"
     ) %>%
-    select(Season, `Model`, Effect, Estimate, SE, `t-stat`, DF, `CI High`, `CI Low`, `p-value`)
+    dplyr::select(Season, `Model`, Effect, Estimate, SE, `t-stat`, DF, `CI High`, `CI Low`, `p-value`)
   
   return(fixed_filtered)
 }
@@ -3305,7 +3381,7 @@ custom_facet_theme <- theme(
 temp_long <- bind_rows(
   
   winter_daily_temp %>%
-    select(pair_id, forest_type, height_m,
+    dplyr::select(pair_id, forest_type, height_m,
            mean_daily_max_95, mean_daily_min_05) %>%
     pivot_longer(
       cols      = c(mean_daily_max_95, mean_daily_min_05),
@@ -3322,7 +3398,7 @@ temp_long <- bind_rows(
     ),
   
   summer_daily_temp %>%
-    select(pair_id, forest_type, height_m,
+    dplyr::select(pair_id, forest_type, height_m,
            mean_daily_max_95, mean_daily_min_05) %>%
     pivot_longer(
       cols      = c(mean_daily_max_95, mean_daily_min_05),
@@ -3343,7 +3419,7 @@ temp_long <- bind_rows(
 rates_long <- bind_rows(
   
   winter_warming_cooling_mean_daily %>%
-    select(pair_id, forest_type, height_m,
+    dplyr::select(pair_id, forest_type, height_m,
            mean_daily_warming_rate,
            mean_daily_cooling_rate) %>%
     pivot_longer(
@@ -3362,7 +3438,7 @@ rates_long <- bind_rows(
     ),
   
   summer_warming_cooling_mean_daily %>%
-    select(pair_id, forest_type, height_m,
+    dplyr::select(pair_id, forest_type, height_m,
            mean_daily_warming_rate,
            mean_daily_cooling_rate) %>%
     pivot_longer(
@@ -3394,7 +3470,7 @@ rates_long$Panel <- factor(
 hours_long <- bind_rows(
   
   winter_cumulative_hours_mean_daily %>%
-    select(pair_id, forest_type, height_m,
+    dplyr::select(pair_id, forest_type, height_m,
            mean_daily_hours_above_90,
            mean_daily_hours_below_10) %>%
     pivot_longer(
@@ -3413,7 +3489,7 @@ hours_long <- bind_rows(
     ),
   
   summer_cumulative_hours_mean_daily %>%
-    select(pair_id, forest_type, height_m,
+    dplyr::select(pair_id, forest_type, height_m,
            mean_daily_hours_above_90,
            mean_daily_hours_below_10) %>%
     pivot_longer(
@@ -3446,7 +3522,7 @@ hours_long$Panel <- factor(
 vpd_long <- bind_rows(
   
   winter_vpd_mean_daily %>%
-    select(pair_id, forest_type, height_m,
+    dplyr::select(pair_id, forest_type, height_m,
            mean_daily_max_95_vpd,
            mean_daily_min_05_vpd) %>%
     pivot_longer(
@@ -3465,7 +3541,7 @@ vpd_long <- bind_rows(
     ),
   
   summer_vpd_mean_daily %>%
-    select(pair_id, forest_type, height_m,
+    dplyr::select(pair_id, forest_type, height_m,
            mean_daily_max_95_vpd,
            mean_daily_min_05_vpd) %>%
     pivot_longer(
@@ -4814,7 +4890,7 @@ results_rel_predictions <- results_rel_predictions %>%
       )
     )
   ) %>%
-  select(Season, Model, `Age class`, `Relative height (%)`, `Predicted value (CI)`, Units) %>%
+  dplyr::select(Season, Model, `Age class`, `Relative height (%)`, `Predicted value (CI)`, Units) %>%
   arrange(Season, Model, `Age class`, `Relative height (%)`)
 
 
@@ -4934,7 +5010,7 @@ results_rel_diff_table <- results_rel_diff %>%
     `CI Low`  = lower.CL,
     `CI High` = upper.CL
   ) %>%
-  select(Season, Model, `Age class`, `Top - Base`, Units, `CI Low`, `CI High`) %>%
+  dplyr::select(Season, Model, `Age class`, `Top - Base`, Units, `CI Low`, `CI High`) %>%
   arrange(Season, Model, `Age class`)
 
 
@@ -5014,7 +5090,7 @@ rel_extract_fixed_effects_poly <- function(name, model_entry) {
         "Relative height (quadratic term) x age class",
       TRUE ~ NA_character_
     )) %>%
-    select(effect, estimate, std.error, statistic, df, conf.low, conf.high, p.value) %>%
+    dplyr::select(effect, estimate, std.error, statistic, df, conf.low, conf.high, p.value) %>%
     mutate(season = season, parameter = parameter) %>%
     # Custom rounding: if rounding gives 0, use scientific notation
     mutate(across(
@@ -5051,7 +5127,7 @@ rel_extract_fixed_effects_poly <- function(name, model_entry) {
       `Similar form` = "",
       `Similar magnitude` = ""
     ) %>%
-    select(Season, Model, Effect, Estimate, SE, `t-stat`, DF, `CI High`, `CI Low`, `p-value`, `Similar form`, `Similar magnitude`)
+    dplyr::select(Season, Model, Effect, Estimate, SE, `t-stat`, DF, `CI High`, `CI Low`, `p-value`, `Similar form`, `Similar magnitude`)
   
   return(fixed_filtered)
 }
@@ -5149,7 +5225,7 @@ custom_facet_theme <- theme(
 # Combine winter and summer data
 temp_rel_long <- bind_rows(
   winter_daily_temp %>%
-    select(pair_id, forest_type, relative_height_perc, mean_daily_max_95, mean_daily_min_05) %>%
+    dplyr::select(pair_id, forest_type, relative_height_perc, mean_daily_max_95, mean_daily_min_05) %>%
     pivot_longer(cols = c(mean_daily_max_95, mean_daily_min_05),
                  names_to = "Metric", values_to = "Temperature") %>%
     mutate(
@@ -5159,7 +5235,7 @@ temp_rel_long <- bind_rows(
                             mean_daily_min_05 = "Winter \nMean Daily Min.")
     ),
   summer_daily_temp %>%
-    select(pair_id, forest_type, relative_height_perc, mean_daily_max_95, mean_daily_min_05) %>%
+    dplyr::select(pair_id, forest_type, relative_height_perc, mean_daily_max_95, mean_daily_min_05) %>%
     pivot_longer(cols = c(mean_daily_max_95, mean_daily_min_05),
                  names_to = "Metric", values_to = "Temperature") %>%
     mutate(
@@ -5203,7 +5279,7 @@ facet_temp_rel_plot
 # Combine winter and summer warming/cooling data
 wr_cr_long <- bind_rows(
   winter_warming_cooling_mean_daily %>%
-    select(pair_id, forest_type, relative_height_perc, mean_daily_warming_rate, mean_daily_cooling_rate) %>%
+    dplyr::select(pair_id, forest_type, relative_height_perc, mean_daily_warming_rate, mean_daily_cooling_rate) %>%
     pivot_longer(
       cols = c(mean_daily_warming_rate, mean_daily_cooling_rate),
       names_to = "Metric",
@@ -5216,7 +5292,7 @@ wr_cr_long <- bind_rows(
                             mean_daily_cooling_rate = "Winter \nMean Daily Cooling Rate")
     ),
   summer_warming_cooling_mean_daily %>%
-    select(pair_id, forest_type, relative_height_perc, mean_daily_warming_rate, mean_daily_cooling_rate) %>%
+    dplyr::select(pair_id, forest_type, relative_height_perc, mean_daily_warming_rate, mean_daily_cooling_rate) %>%
     pivot_longer(
       cols = c(mean_daily_warming_rate, mean_daily_cooling_rate),
       names_to = "Metric",
@@ -5262,7 +5338,7 @@ facet_wr_cr_plot
 ### Cumulative Hours --------------------------------------------------------
 ch_long <- bind_rows(
   winter_cumulative_hours_mean_daily %>%
-    select(pair_id, forest_type, relative_height_perc, mean_daily_hours_above_90, mean_daily_hours_below_10) %>%
+    dplyr::select(pair_id, forest_type, relative_height_perc, mean_daily_hours_above_90, mean_daily_hours_below_10) %>%
     pivot_longer(
       cols = c(mean_daily_hours_above_90, mean_daily_hours_below_10),
       names_to = "Metric",
@@ -5275,7 +5351,7 @@ ch_long <- bind_rows(
                             mean_daily_hours_below_10 = "Winter \nHours Below 10th Percentile")
     ),
   summer_cumulative_hours_mean_daily %>%
-    select(pair_id, forest_type, relative_height_perc, mean_daily_hours_above_90, mean_daily_hours_below_10) %>%
+    dplyr::select(pair_id, forest_type, relative_height_perc, mean_daily_hours_above_90, mean_daily_hours_below_10) %>%
     pivot_longer(
       cols = c(mean_daily_hours_above_90, mean_daily_hours_below_10),
       names_to = "Metric",
@@ -5321,7 +5397,7 @@ facet_ch_plot
 
 vpd_long <- bind_rows(
   winter_vpd_mean_daily %>%
-    select(pair_id, forest_type, relative_height_perc, mean_daily_max_95_vpd, mean_daily_min_05_vpd) %>%
+    dplyr::select(pair_id, forest_type, relative_height_perc, mean_daily_max_95_vpd, mean_daily_min_05_vpd) %>%
     pivot_longer(
       cols = c(mean_daily_max_95_vpd, mean_daily_min_05_vpd),
       names_to = "Metric",
@@ -5334,7 +5410,7 @@ vpd_long <- bind_rows(
                             mean_daily_min_05_vpd = "Winter \nMean Daily Min VPD")
     ),
   summer_vpd_mean_daily %>%
-    select(pair_id, forest_type, relative_height_perc, mean_daily_max_95_vpd, mean_daily_min_05_vpd) %>%
+    dplyr::select(pair_id, forest_type, relative_height_perc, mean_daily_max_95_vpd, mean_daily_min_05_vpd) %>%
     pivot_longer(
       cols = c(mean_daily_max_95_vpd, mean_daily_min_05_vpd),
       names_to = "Metric",
@@ -6163,7 +6239,7 @@ intx_extract_fixed_effects_mech <- function(name, model_entry) {
       Season = Season,
       Model = if (name %in% names(microclimate_map)) microclimate_map[[name]] else name
     ) %>% 
-    select(
+    dplyr::select(
       Season,
       `Model`,
       Effect,
@@ -6557,7 +6633,7 @@ original_data_list <- list(
   intx_winter_warming_rate = winter_warming_cooling_mean_daily_mech,
   intx_winter_cooling_rate_log = winter_warming_cooling_mean_daily_mech,
   intx_winter_max_vpd = winter_vpd_mean_daily_mech,
-  intx_winter_min_vpd_log = winter_daily_temp_mech,
+  intx_winter_min_vpd_log = winter_vpd_mean_daily_mech,
   intx_winter_hours_above_90 = winter_cumulative_hours_mean_daily_mech,
   intx_winter_hours_below_10_log = winter_cumulative_hours_mean_daily_mech
 )
@@ -6590,14 +6666,13 @@ clean_terms <- c(
 
 predictor_order <- c(
   "Intercept",
-  "Age Class (Second-growth)",
-  "Local Lidar",
-  "Canopy Lidar",
+  "Age class (second-growth)",
+  "Local LiDAR",
+  "Canopy LiDAR",
   "Elevation",
-  "Local Lidar x Age Class (Second-growth)",
-  "Canopy Lidar x Age Class (Second-growth)"
+  "Local LiDAR x age class (second-growth)",
+  "Canopy LiDAR x age class (second-growth)"
 )
-
 
 microclimate_map <- c(
   "intx_summer_max_temp" = "Daytime Maximum Temperature",
@@ -6620,9 +6695,8 @@ microclimate_map <- c(
 
 intx_mech_summary_unscaled <- fixed_effects_unscaled_df %>%
   mutate(
-    # prettify term names
-    term = clean_terms[as.character(term)],
-    term = ifelse(is.na(term), as.character(term), term),
+    # term names
+    term = dplyr::recode(as.character(term), !!!clean_terms),
     
     # flag for log / back-transformed models
     back_flag = !is.na(back_transformed_scaled),
@@ -6652,7 +6726,7 @@ intx_mech_summary_unscaled <- fixed_effects_unscaled_df %>%
     ),
     Model = coalesce(microclimate_map[model_name], model_name)
   ) %>%
-  select(
+  dplyr::select(
     Season, Model, term, `Estimate interpretation`,
     `Estimate (scaled)`, `CI Low (scaled)`, `CI High (scaled)`,
     `Estimate (unscaled)`, `CI Low (unscaled)`, `CI High (unscaled)`,
@@ -6710,7 +6784,7 @@ intx_mech_summary_unscaled_units <- intx_mech_summary_unscaled %>%
     ),
     Units = if_else(Effect == "Intercept", "-", Units)
   ) %>%
-  select(
+  dplyr::select(
     Season, Model, Effect,
     `Effect interpretation`,
     `Estimate (unscaled)`,
@@ -6720,7 +6794,6 @@ intx_mech_summary_unscaled_units <- intx_mech_summary_unscaled %>%
     Units,
     SE, `t-stat`, DF, `p-value`
   )
-
 
 
 intx_mech_summary_unscaled_units_unrounded <- intx_mech_summary_unscaled %>%
@@ -6767,7 +6840,7 @@ intx_mech_summary_unscaled_units_unrounded <- intx_mech_summary_unscaled %>%
   ) %>%
   
   # Reorder/select columns
-  select(
+  dplyr::select(
     Season, Model, Effect,
     `Effect interpretation`,
     `Estimate (scaled)`, `Estimate (unscaled)`,
@@ -8821,7 +8894,7 @@ range_comparisons_table <- range_comparisons %>%
     Season = if_else(str_starts(as.character(Model), "Summer"), "Summer", "Winter"),
     Model  = str_remove(as.character(Model), "^(Summer|Winter)\\s+")
   ) %>%
-  select(
+  dplyr::select(
     Season,
     Model,
     `Forest Type` = forest_type,
@@ -8832,7 +8905,181 @@ range_comparisons_table <- range_comparisons %>%
   mutate(Range = round(Range, 2)) %>%
   arrange(Season, Model, `Forest Type`, Comparison)
 
+### Per Meter Rate of Change ------------------------------------------------
+elev <- vert_tree_microclimate %>% distinct(tree, elevation_m)
 
+#calculate elevation span
+elev_span <- elev %>%
+  mutate(forest_type = case_when(
+    tree %in% c("BigMack", "McRae", "PC2", "RealityCheck", "PC12", "Traverse", "PC17") ~ "Old Growth",
+    TRUE ~ "Second Growth"
+  )) %>%
+  group_by(forest_type) %>%
+  summarise(elev_span_m = max(elevation_m) - min(elevation_m))
+
+#calculate height span
+height_span <- tibble(
+  forest_type   = c("Old Growth", "Second Growth"),
+  height_span_m = c(90, 45)
+)
+
+#create rate of change per meter table
+rate_table <- range_comparisons_table %>%
+  left_join(elev_span,   by = c("Forest Type" = "forest_type")) %>%
+  left_join(height_span, by = c("Forest Type" = "forest_type")) %>%
+  mutate(
+    `Span (m)`   = if_else(str_starts(Comparison, "Vertical"), height_span_m, elev_span_m),
+    `Rate per m` = Range / `Span (m)`,
+    Units        = paste0(Units, " per 1 m")
+  ) %>%
+  dplyr::select(Season, Model, `Forest Type`, Comparison, Range, `Span (m)`, `Rate per m`, Units)
+
+units_lookup <- rate_table %>%
+  distinct(Season, Model, Units) %>%
+  mutate(Units = str_remove(Units, " per 1 m"))
+
+#create ratio table (vertical vs elevational rate per m)
+ratio_table <- rate_table %>%
+  dplyr::select(Season, Model, `Forest Type`, Comparison, `Rate per m`) %>%
+  tidyr::pivot_wider(names_from = Comparison, values_from = `Rate per m`) %>%
+  left_join(height_span, by = c("Forest Type" = "forest_type")) %>%
+  mutate(
+    # how many times stronger the within-tree gradient is than the elevational gradient
+    ratio_vs_elev_1.5m = `Vertical Range (within tree)` / `Elevation Range (at 1.5 m)`,
+    ratio_vs_elev_top  = `Vertical Range (within tree)` / `Elevation Range (at top of tree)`,
+    # meters of elevation that would produce the same change as the full tree height
+    equiv_elev_m_1.5m  = ratio_vs_elev_1.5m * height_span_m,
+    equiv_elev_m_top   = ratio_vs_elev_top  * height_span_m
+  )
+
+ratio_table_export <- ratio_table %>%
+  mutate(
+    `Forest Type` = dplyr::recode(`Forest Type`,
+                                  "Old Growth"    = "Old-growth",
+                                  "Second Growth" = "Second-growth"),
+    Units = case_when(
+      str_detect(tolower(Model), "temperature") ~ "°C",
+      str_detect(tolower(Model), "rate")        ~ "°C/hour",
+      str_detect(tolower(Model), "vpd")         ~ "kPa",
+      str_detect(tolower(Model), "hours")       ~ "hours/day",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  dplyr::transmute(
+    Season,
+    Variable                                 = Model,
+    Units,
+    `Age class`                              = `Forest Type`,
+    `Tree height (m)`                        = height_span_m,
+    `Vertical rate (per m)`                  = signif(`Vertical Range (within tree)`, 3),
+    `Elevational rate, 1.5 m (per m)`        = signif(`Elevation Range (at 1.5 m)`, 3),
+    `Elevational rate, top of tree (per m)`  = signif(`Elevation Range (at top of tree)`, 3),
+    `Ratio, vertical : elevational (1.5 m)`  = round(ratio_vs_elev_1.5m, 1),
+    `Ratio, vertical : elevational (top)`    = round(ratio_vs_elev_top, 1),
+    `Elevation equivalent, 1.5 m (m)`        = round(equiv_elev_m_1.5m, 0),
+    `Elevation equivalent, top of tree (m)`  = round(equiv_elev_m_top, 0)
+  ) %>%
+  arrange(Season, Variable, `Age class`)
+
+
+ratio_table_simple <- ratio_table %>%
+  mutate(
+    `Forest Type` = dplyr::recode(`Forest Type`,
+                                  "Old Growth"    = "Old-growth",
+                                  "Second Growth" = "Second-growth"),
+    Units = case_when(
+      str_detect(tolower(Model), "temperature") ~ "°C",
+      str_detect(tolower(Model), "rate")        ~ "°C/hour",
+      str_detect(tolower(Model), "vpd")         ~ "kPa",
+      str_detect(tolower(Model), "hours")       ~ "hours/day",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  dplyr::transmute(
+    Season,
+    Variable                   = Model,
+    Units,
+    `Age class`                = `Forest Type`,
+    `Vertical rate (per m)`    = formatC(`Vertical Range (within tree)`, format = "f", digits = 5),
+    `Elevational rate (per m)` = formatC(`Elevation Range (at 1.5 m)`,   format = "f", digits = 5),
+    `Elevation equivalent (m)` = round(equiv_elev_m_1.5m, 0)
+  ) %>%
+  arrange(Season, Variable, `Age class`)
+
+ratio_long <- ratio_table %>%
+  tidyr::pivot_longer(
+    cols = c(ratio_vs_elev_1.5m, ratio_vs_elev_top),
+    names_to = "Elevation reference",
+    values_to = "Ratio"
+  ) %>%
+  mutate(
+    `Elevation reference` = dplyr::recode(`Elevation reference`,
+                                          ratio_vs_elev_1.5m = "vs. elevation at 1.5 m",
+                                          ratio_vs_elev_top  = "vs. elevation at top of tree"),
+    Model = factor(Model, levels = rev(unique(str_remove(model_order, "^(Summer|Winter)\\s+"))))
+  )
+
+ratio_plot <- ggplot(ratio_long, aes(x = Model, y = Ratio, color = `Forest Type`)) +
+  geom_hline(yintercept = 1, linetype = "dashed", color = "grey40") +
+  geom_point(size = 2.5, position = position_dodge(width = 0.5)) +
+  scale_y_log10() +
+  scale_color_manual(
+    name = "Age Class",
+    values = c("Old Growth" = og_vir_color, "Second Growth" = sg_vir_color),
+    labels = c("Old Growth" = "Old-growth", "Second Growth" = "Second-growth")
+  ) +
+  coord_flip() +
+  facet_grid(`Elevation reference` ~ Season) +
+  labs(x = NULL, y = "Vertical rate ÷ elevational rate (per m, log scale)") +
+  theme_effects
+
+ratio_plot
+
+equiv_long <- ratio_table %>%
+  tidyr::pivot_longer(
+    cols = c(equiv_elev_m_1.5m, equiv_elev_m_top),
+    names_to = "Elevation reference",
+    values_to = "Equivalent elevation (m)"
+  ) %>%
+  mutate(
+    `Elevation reference` = dplyr::recode(`Elevation reference`,
+                                          equiv_elev_m_1.5m = "Elevation at 1.5 m",
+                                          equiv_elev_m_top  = "Elevation at top of tree"),
+    Model = factor(Model, levels = rev(unique(str_remove(model_order, "^(Summer|Winter)\\s+"))))
+  )
+
+# tree heights for the reference lines
+tree_heights <- height_span %>% dplyr::rename(`Forest Type` = forest_type)
+
+equiv_plot <- ggplot(equiv_long,
+                     aes(x = Model, y = `Equivalent elevation (m)`,
+                         color = `Forest Type`, shape = `Elevation reference`,
+                         group = `Forest Type`)) +
+  geom_hline(data = tree_heights,
+             aes(yintercept = height_span_m, color = `Forest Type`),
+             linetype = "dashed", inherit.aes = FALSE) +
+  geom_point(size = 2.5, position = position_dodge(width = 0.5)) +
+  scale_shape_manual(values = c(16, 1)) +   # filled = 1.5 m, open = top
+  scale_color_manual(
+    name = "Age Class",
+    values = c("Old Growth" = og_vir_color, "Second Growth" = sg_vir_color),
+    labels = c("Old Growth" = "Old-growth", "Second Growth" = "Second-growth")
+  ) +
+  coord_flip() +
+  facet_wrap(~ Season) +
+  labs(x = NULL,
+       y = "Elevation change equivalent to within-tree vertical change (m)",
+       shape = "Elevation Reference") +
+  scale_y_continuous(expand = expansion(mult = c(0.02, 0.08))) +
+  theme_effects +
+  theme(
+    strip.text    = element_text(size = 12, face = "bold"), 
+    panel.spacing = unit(1, "lines"),
+    plot.margin  = margin(t = 10, r = 25, b = 15, l = 10),     
+    axis.title.x = element_text(margin = margin(t = 8))
+  )
+
+equiv_plot
 
 ## Effect Comparison Dot and Whisker Plot  ---------------------------------------------------------------------
 
@@ -8938,7 +9185,6 @@ pval_to_numeric <- function(pval) {
 }
 
 # Function to create dot-and-whisker plots with stars
-# Function to create dot-and-whisker plots with stars (fixed term order)
 plot_model_group <- function(models_to_plot, group_title, use_scaled = TRUE, hide_y = FALSE) {
   
   est_col <- ifelse(use_scaled, "Estimate (scaled)", NA)
@@ -9145,10 +9391,10 @@ vanmet_common_cols <- intersect(names(vanmet_raw_22), names(vanmet_raw_23_24))
 
 # Reorder columns consistently
 vanmet_raw_22 <- vanmet_raw_22 %>%
-  select(vanmet_common_cols)
+  dplyr::select(vanmet_common_cols)
 
 vanmet_raw_23_24 <- vanmet_raw_23_24 %>%
-  select(vanmet_common_cols)
+  dplyr::select(vanmet_common_cols)
 
 # Bind the data frames row-wise
 vanmet_raw <- bind_rows(vanmet_raw_22, vanmet_raw_23_24) %>% 
@@ -9174,7 +9420,7 @@ vanmet = vanmet_raw %>%
   filter(date_time >= as.POSIXct("2022-05-03 00:00:00") &
            date_time <= as.POSIXct("2023-07-05 11:30:00")) %>% 
   mutate(vanmet_temp_c_3.5 = as.numeric(vanmet_temp_c_3.5)) %>% 
-  select(date_time, vanmet_temp_c_3.5, vanmet_rh_percent_1.5)
+  dplyr::select(date_time, vanmet_temp_c_3.5, vanmet_rh_percent_1.5)
 
 # Set the threshold for temperature spike
 threshold <- 7
@@ -9229,7 +9475,7 @@ cenmet = cenmet_raw %>%
   filter(date_time >= as.POSIXct("2022-05-03 00:00:00") &
            date_time <= as.POSIXct("2023-07-05 11:30:00")) %>%
   mutate(cenmet_temp_c = as.numeric(cenmet_temp_c)) %>% 
-  select(date_time, cenmet_temp_c, cenmet_rh_percent)
+  dplyr::select(date_time, cenmet_temp_c, cenmet_rh_percent)
 
 # Set the threshold for temperature spike
 threshold <- 7
@@ -9262,7 +9508,7 @@ cenmet_comp_clean = cenmet_comp %>%
 hist(cenmet_comp_clean$temp_diff)
 
 cenmet = cenmet_comp_clean %>% 
-  select(date_time, cenmet_temp_c, cenmet_rh_percent) %>% 
+  dplyr::select(date_time, cenmet_temp_c, cenmet_rh_percent) %>% 
   filter(!(is.na(cenmet_temp_c) & is.na(cenmet_rh_percent))) %>% 
   rename(temp_c = cenmet_temp_c,
          rh_percent = cenmet_rh_percent) %>% 
@@ -9371,7 +9617,7 @@ vol_vpd_cenmet_3<- map_dfr(
 # Combine dfs for volume thresholds
 volume_thresholds_cenmet_3 <- bind_cols(
   vol_temp_cenmet_3,
-  vol_vpd_cenmet_3 %>% select(-forest_type)
+  vol_vpd_cenmet_3 %>% dplyr::select(-forest_type)
 ) %>%
   rename(
     "Forest type" = forest_type,
@@ -9384,7 +9630,7 @@ volume_thresholds_cenmet_3 <- bind_cols(
     Quantile = c("50%", "50%", "75%", "75%", "95%", "95%")
   ) %>% 
   mutate('Radius (m)' = 3) %>% 
-  select(
+  dplyr::select(
     "Forest type",
     "Radius (m)",
     Quantile,
@@ -9446,7 +9692,7 @@ vol_vpd_cenmet_5<- map_dfr(
 # Combine dfs for volume thresholds
 volume_thresholds_cenmet_5 <- bind_cols(
   vol_temp_cenmet_5,
-  vol_vpd_cenmet_5 %>% select(-forest_type)
+  vol_vpd_cenmet_5 %>% dplyr::select(-forest_type)
 ) %>%
   rename(
     "Forest type" = forest_type,
@@ -9459,7 +9705,7 @@ volume_thresholds_cenmet_5 <- bind_cols(
     Quantile = c("50%", "50%", "75%", "75%", "95%", "95%")
   ) %>% 
   mutate('Radius (m)' = 5) %>% 
-  select(
+  dplyr::select(
     "Forest type",
     "Radius (m)",
     Quantile,
@@ -9520,7 +9766,7 @@ vol_vpd_cenmet_10<- map_dfr(
 # Combine dfs for volume thresholds
 volume_thresholds_cenmet_10 <- bind_cols(
   vol_temp_cenmet_10,
-  vol_vpd_cenmet_10 %>% select(-forest_type)
+  vol_vpd_cenmet_10 %>% dplyr::select(-forest_type)
 ) %>%
   rename(
     "Forest type" = forest_type,
@@ -9533,7 +9779,7 @@ volume_thresholds_cenmet_10 <- bind_cols(
     Quantile = c("50%", "50%", "75%", "75%", "95%", "95%")
   ) %>% 
   mutate('Radius (m)' = 10) %>% 
-  select(
+  dplyr::select(
     "Forest type",
     "Radius (m)",
     Quantile,

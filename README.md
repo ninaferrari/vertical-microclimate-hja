@@ -1,6 +1,6 @@
 # Canopy structure influences vertical microclimate of old-growth and second-growth trees in a temperate montane forest
 
-This repository contains the analysis code accompanying the manuscript above. It includes R code for processing, modeling, and visualizing vertical microclimate patterns from understory to canopy across old-growth and second-growth Douglas fir trees at the H.J. Andrews Experimental Forest.
+This repository contains the analysis code accompanying the manuscript [ADD TITLE and DOI]. It includes R code for processing, modeling, and visualizing vertical microclimate patterns from understory to canopy across old-growth and second-growth Douglas fir trees at the H.J. Andrews Experimental Forest.
 
 **This repository contains code only** See [Data Availability](#data-availability) below for data download links.
 
@@ -8,11 +8,11 @@ This repository contains the analysis code accompanying the manuscript above. It
 
 ## Citation
 
-If you use this code, please cite the associated manuscript:
+If you use this code, please cite the associated manuscript and database:
 
-> Ferrari, N.C., Fleishman, E., Schulze, M., Bell, D.M., & Betts, M.G. [Year]. Canopy structure influences vertical microclimate of old-growth and second-growth trees in a temperate montane forest. *[Journal]*. [DOI]
+> Manuscript Citation: Ferrari, N.C., Fleishman, E., Schulze, M., Bell, D.M., & Betts, M.G. 2026. Canopy structure influences vertical microclimate of old-growth and second-growth trees in a temperate montane forest. Agriculture and Forest Meterology. [DOI]
 
-<!-- TODO: fill in year, journal, and DOI once available -->
+> Data Citaion: Ferrari, N.C. and M.G. Betts. 2026. Vertical temperature, relative humidity, and LiDAR of trees in the H.J. Andrews Experimental Forest, 2022-2024 ver 2. Environmental Data Initiative. https://doi.org/10.6073/pasta/2500a8ed625569a0dd33ee493bd2d071.
 
 ---
 
@@ -26,7 +26,8 @@ If you use this code, please cite the associated manuscript:
 | Co-author | David M. Bell | USDA Forest Service Pacific Northwest Research Station |
 | Co-author | Matthew G. Betts | Oregon State University |
 
-**Contact:** nina.ferrari@oregonstate.edu
+**Contact:** nina.ferrari@oregonstate.edu; ninaferrari94@gmail.com
+
 **ORCID:** [https://orcid.org/0000-0003-4205-9708](https://orcid.org/0000-0003-4205-9708)
 
 
@@ -36,18 +37,19 @@ If you use this code, please cite the associated manuscript:
 
 Data are **not included in this repository** and must be downloaded separately from the sources below before running the code.
 
-### Vertical microclimate & LiDAR data (EDI / H.J. Andrews Data Portal)
+### Vertical microclimate & LiDAR data
 
-| File | Description | DOI |
+| Entity| File Name | Description |
 |---|---|---|
-| `mv010_1.csv` | Vertical microclimate data | [DOI LINK] |
-| `mv010_2.csv` | LiDAR data | [DOI LINK] |
+| MV01001 |MV01001_v1.csv| Vertical microclimate data  |
+| MV01002 |MV01002_v1.csv| LiDAR data | 
+| MV01003 |MV01003_v1.csv| Tree metadata|
 
-Both packages are archived at the [H.J. Andrews / EDI Data Portal](https://portal.edirepository.org/). License: **[CC0 / CC-BY 4.0 — confirm on package page]**.
+Data are archived at the [H.J. Andrews Data Portal](https://andrewsforest.oregonstate.edu/data/datacatalog/MV010#section-entities) and the [EDI Repository](https://doi.org/10.6073/pasta/2500a8ed625569a0dd33ee493bd2d071). 
 
-<!-- TODO: confirm and fill in license + DOI for each package -->
+License: **[CC0 / CC-BY 4.0 — confirm on package page]**.
 
-### Meteorological station data (H.J. Andrews Data Portal)
+### Meteorological Station Data (H.J. Andrews Data Portal)
 
 **CENMET** (central reference station — represents ambient conditions):
 https://andrewsforest.oregonstate.edu/sites/default/files/lter/data/weather/portal/CENMET/data/index.html
@@ -90,7 +92,7 @@ install.packages(c(
 
 ## Usage
 
-1. **Set up your project folder.** All data files must be placed in the same folder as the script (no subfolders) — paths in the script are relative (e.g. `"./mv010_1.csv"`).
+1. **Set up your project folder.** All data files must be placed in the same folder as the script (no subfolders) — paths in the script are relative (e.g. `"./MV01001_v1.csv"`).
 
 2. **Download the data files** listed above in [Data Availability](#data-availability) and save them into that folder.
 
@@ -99,8 +101,7 @@ install.packages(c(
    setwd("C:/Users/yourname/Documents/microclimate_analysis")
    ```
 
-4. **Run the script sections in order.** See section headers in the script for structure:
-   `Packages → Data Import → Data Prep → Models → Figures → Tables`
+4. **Run the script sections in order.** See section headers in the script for structure.
 
 ---
 
