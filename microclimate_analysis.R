@@ -81,7 +81,7 @@ setwd("C:\\Users\\ninaf\\OneDrive\\Desktop\\OSU\\Research\\Projects\\vertical_mi
 #read in data
 mv010_1= read_csv("./MV01001_v1/MV010/MV01001_v1.txt")
 mv010_2 = read_csv("./MV01002_v1/MV010/MV01002_v1.csv")
-mv010_3 = read_csv("./MV01003_v1/MV010/MV01003_v1.csv")
+mv010_3 = read_csv("./MV01003_v1/MV010/MV01003_v2.csv")
 
 #format data
 vert_tree_microclimate <- mv010_1 %>%
@@ -6235,7 +6235,6 @@ intx_extract_fixed_effects_mech <- function(name, model_entry) {
         p.value < 0.05  ~ paste0(formatC(p.value, format = "f", digits = 3), "*"),
         TRUE ~ formatC(p.value, format = "f", digits = 3)
       ),
-      `p-value` = ifelse(`p-value` != "<0.001*" & as.numeric(`p-value`) < 0.05, paste0(`p-value`, "*"), `p-value`),
       Season = Season,
       Model = if (name %in% names(microclimate_map)) microclimate_map[[name]] else name
     ) %>% 
@@ -7686,10 +7685,28 @@ intx_temp_emm_plots[[1]] <- intx_temp_emm_plots[[1]] +
 intx_temp_emm_plots <- wrap_plots(intx_temp_emm_plots, ncol = 4, guides = "collect") &
   theme(legend.position = "bottom")
 
+# titles (redefined here so they can't be overwritten by later code)
+column_titles <- wrap_elements(
+  ggplot() +
+    annotate("text", x = 1, y = 1, label = "Daytime", size = 5, fontface = "bold") +
+    annotate("text", x = 2, y = 1, label = "Nighttime", size = 5, fontface = "bold") +
+    annotate("text", x = 3, y = 1, label = "Daytime", size = 5, fontface = "bold") +
+    annotate("text", x = 4, y = 1, label = "Nighttime", size = 5, fontface = "bold") +
+    coord_cartesian(xlim = c(0.65, 4.35), ylim = c(0.9, 1.1), expand = FALSE) +
+    theme_void()
+)
+
+group_titles <- wrap_elements(
+  ggplot() +
+    annotate("text", x = 1.5, y = 1, label = "Summer", size = 6, fontface = "bold") +
+    annotate("text", x = 3.5, y = 1, label = "Winter", size = 6, fontface = "bold") +
+    coord_cartesian(xlim = c(0.5, 4.5), ylim = c(0.9, 1.1), expand = FALSE) +
+    theme_void()
+)
 
 final_intx_temp_emm_plot <-
-  group_titles / #previously defined
-  column_titles / #previously defined
+  group_titles /
+  column_titles /
   intx_temp_emm_plots +
   plot_layout(heights = c(0.025, 0.03, 1))
 
