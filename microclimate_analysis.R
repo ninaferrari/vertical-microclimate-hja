@@ -12,7 +12,7 @@
 #
 # Manuscript:   CITATION AND DOI LINK
 # Data:         H.J. Andrews Data Portal: https://andrewsforest.oregonstate.edu/data/datacatalog/MV010
-#               EDI Data Repository: https://doi.org/10.6073/pasta/2500a8ed625569a0dd33ee493bd2d071 
+#               EDI Data Repository: https://doi.org/10.6073/pasta/a25e4235f0df941f8cfafa1af7d6b804
 #
 #
 # R version:    R version 4.5.1 (2025-06-13 ucrt)
@@ -9388,6 +9388,13 @@ combined_intx_mech_plot
 
 #CENMET is the meteorological station centrally located between the trees in this study and represents ambient conditions
 #VANMET is another proximal meteorological station that was used as a reference to remove anomalous data from the CENMET dataset
+
+#Meteorological data can be downloaded at:
+#https://andrewsforest.oregonstate.edu/sites/default/files/lter/data/weather/portal/VANMET/data/index.html (VANMET) 
+#vanmet_231_a_5min_2022.csv, vanmet_241_a_5min_2023.csv, vanmet_241_a_5min_2024.csv
+
+#https://andrewsforest.oregonstate.edu/sites/default/files/lter/data/weather/portal/CENMET/data/index.html (CENMET)
+#cenmet_233_a_5min_2022.csv, cenmet_233_a_5min_2023.csv, cenmet_233_a_5min_2024.csv
 
 #VANMET
 vanmet_2022 <- read_csv("./vanmet_231_a_5min_2022.csv", skip = 2) %>% 

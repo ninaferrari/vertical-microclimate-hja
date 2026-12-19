@@ -12,7 +12,7 @@ If you use this code, please cite the associated manuscript and database:
 
 > Manuscript Citation: Ferrari, N.C., Fleishman, E., Schulze, M., Bell, D.M., & Betts, M.G. 2026. Canopy structure influences vertical microclimate of old-growth and second-growth trees in a temperate montane forest. Agriculture and Forest Meterology. [DOI]
 
-> Data Citaion: Ferrari, N.C. and M.G. Betts. 2026. Vertical temperature, relative humidity, and LiDAR of trees in the H.J. Andrews Experimental Forest, 2022-2024 ver 2. Environmental Data Initiative. https://doi.org/10.6073/pasta/2500a8ed625569a0dd33ee493bd2d071.
+> Data Citaion: Ferrari, N.C. and M.G. Betts. 2026. Vertical temperature, relative humidity, and LiDAR of trees in the H.J. Andrews Experimental Forest, 2022-2024 ver 3. Environmental Data Initiative. https://doi.org/10.6073/pasta/a25e4235f0df941f8cfafa1af7d6b804.
 
 ---
 
